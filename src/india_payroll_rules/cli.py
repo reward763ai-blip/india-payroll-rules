@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict
 from datetime import date
 
-from . import code_wages, epf, esi, gratuity
+from . import code_wages, epf, esi, gratuity, professional_tax
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -38,6 +38,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--fixed-term", action="store_true")
     p.add_argument("--reason", choices=["exit", "death", "disablement"], default="exit")
 
+    p = sub.add_parser("pt", help="professional tax for a month")
+    p.add_argument("salary")
+    p.add_argument("--state", required=True, help="AP, GJ, KA, MH, TS or WB")
+    p.add_argument("--on", type=date.fromisoformat, default=date.today())
+    p.add_argument("--sex", choices=["male", "female"], help="required for MH")
+
     a = parser.parse_args(argv)
     try:
         if a.command == "wages":
@@ -46,6 +52,10 @@ def main(argv: list[str] | None = None) -> None:
             result = epf(a.wages, on=a.on, restrict_to_ceiling=not a.full_wages, eps_member=not a.no_eps)
         elif a.command == "esi":
             result = esi(a.wages, on=a.on, days=a.days, disability=a.disability, already_covered=a.already_covered)
+        elif a.command == "pt":
+            tax = professional_tax(a.salary, state=a.state, on=a.on, sex=a.sex)
+            print(json.dumps({"professional_tax": str(tax)}, indent=2))
+            return
         else:
             result = gratuity(a.wages, joined=a.joined, last_day=a.last_day,
                               fixed_term=a.fixed_term, reason=a.reason)
